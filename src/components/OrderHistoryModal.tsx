@@ -73,7 +73,7 @@ export const OrderHistoryModal: React.FC<OrderHistoryModalProps> = ({
             <div className="space-y-4">
               {orders.map((order) => {
                 const whatsappStatusUrl = `https://wa.me/917020378984?text=${encodeURIComponent(
-                  `Namaste Pratima ji / Vedant K, I am inquiring about the dispatch status of my order ${order.orderId} (Fin सखी - ${order.quantity} copies, ₹${order.total}${order.utr ? `, UTR: ${order.utr}` : ''}). Delivery Address: ${order.addressLine}, ${order.city}. Thank you!`
+                  `Namaste Pratima K / Vedant K, I am inquiring about the dispatch status of my order ${order.orderId} (Fin सखी - ${order.quantity} copies, ₹${order.total}${order.utr ? `, UTR: ${order.utr}` : ''}). Delivery Address: ${order.addressLine}, ${order.city}. Thank you!`
                 )}`;
 
                 return (

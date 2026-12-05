@@ -26,7 +26,7 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
       {toasts.map((toast) => {
         const whatsappUrl = toast.order
           ? `https://wa.me/917020378984?text=${encodeURIComponent(
-              `Namaste Pratima ji / Vedant K, I have placed order ${toast.order.orderId} for ${toast.order.quantity} copies of Fin सखी (₹${toast.order.total}). Address: ${toast.order.addressLine}, ${toast.order.city}. Thank you!`
+              `Namaste Pratima K / Vedant K, I have placed order ${toast.order.orderId} for ${toast.order.quantity} copies of Fin सखी (₹${toast.order.total}${toast.order.utr ? `, UTR: ${toast.order.utr}` : ''}). Customer: ${toast.order.customerName} (${toast.order.phoneNumber}). Address: ${toast.order.addressLine}, ${toast.order.city}, ${toast.order.state} - ${toast.order.pincode}. Thank you!`
             )}`
           : 'https://wa.me/917020378984';
 

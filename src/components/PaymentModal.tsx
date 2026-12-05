@@ -135,7 +135,7 @@ ${confirmedOrder ? `- Order ID: ${confirmedOrder.orderId}\n` : ''}- Quantity: ${
 ${orderDetails.email ? `- Email: ${orderDetails.email.trim()}\n` : ''}- Address: ${cleanAddressLine}
 ${orderDetails.landmark ? `- Landmark: ${orderDetails.landmark.trim()}\n` : ''}- City: ${cleanCity}, ${orderDetails.state} - PIN: ${orderDetails.pincode.trim()}
 ${orderDetails.notes ? `- Delivery Note: ${orderDetails.notes.trim()}\n` : ''}
-Namaste Pratima ji / Vedant K, I have transferred ₹${orderDetails.total} via GPay/UPI (UTR: ${activeUtrForMessage}). Please verify and dispatch my book. Thank you!`;
+Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GPay/UPI (UTR: ${activeUtrForMessage}). Please verify and dispatch my book. Thank you!`;
 
   const whatsappUrl = `https://wa.me/917020378984?text=${encodeURIComponent(whatsappMessage)}`;
 

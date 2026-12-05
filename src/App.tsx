@@ -12,6 +12,7 @@ import { ToastContainer, ToastMessage } from './components/Toast';
 import { ShareModal } from './components/ShareModal';
 import { Footer } from './components/Footer';
 import { DynamicQrCode } from './components/DynamicQrCode';
+import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import {
   OrderDetails,
   SavedOrder,
@@ -411,6 +412,8 @@ export default function App() {
         toasts={toasts}
         onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
       />
+
+      <FloatingWhatsAppButton />
     </div>
   );
 }
