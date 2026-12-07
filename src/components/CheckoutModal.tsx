@@ -1,6 +1,11 @@
-import React, { useState } from 'react';
-import { X, MapPin, User, Phone, Mail, ArrowRight, Truck } from 'lucide-react';
-import { OrderDetails } from '../types';
+import React, { useState, useEffect } from 'react';
+import { X, MapPin, User, Phone, Mail, ArrowRight, Truck, Loader2 } from 'lucide-react';
+import {
+  OrderDetails,
+  GOOGLE_FORM_ACTION_URL,
+  GOOGLE_FORM_FIELDS,
+  generateUniqueOrderId,
+} from '../types';
 import { CheckoutStepIndicator } from './CheckoutStepIndicator';
 
 interface CheckoutModalProps {
@@ -56,6 +61,25 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setFormData({
+        customerName: orderDetails.customerName || '',
+        phoneNumber: orderDetails.phoneNumber || '',
+        email: orderDetails.email || '',
+        addressLine: orderDetails.addressLine || '',
+        landmark: orderDetails.landmark || '',
+        city: orderDetails.city || 'Navi Mumbai',
+        state: orderDetails.state || 'Maharashtra',
+        pincode: orderDetails.pincode || '',
+        notes: orderDetails.notes || '',
+      });
+      setErrors({});
+      setIsSaving(false);
+    }
+  }, [isOpen, orderDetails]);
 
   if (!isOpen) return null;
 
@@ -66,12 +90,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
 
     const cleanPhone = formData.phoneNumber.replace(/\D/g, '');
-    if (!cleanPhone || cleanPhone.length < 10) {
+    if (!cleanPhone || cleanPhone.length !== 10) {
       errs.phoneNumber = 'कृपया वैध 10-अंकों का मोबाइल नंबर दर्ज करें (Valid 10-digit number required)';
     }
 
     if (!formData.addressLine.trim()) {
       errs.addressLine = 'कृपया डिलीवरी का पूरा पता लिखें (Delivery address required)';
+    }
+
+    if (!formData.landmark.trim()) {
+      errs.landmark = 'कृपया नजदीकी लैंडमार्क दर्ज करें (Landmark required)';
     }
 
     if (!formData.city.trim()) {
@@ -83,25 +111,78 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       errs.pincode = 'कृपया 6-अंकों का पिनकोड दर्ज करें (6-digit PIN required)';
     }
 
+    if (!formData.state.trim()) {
+      errs.state = 'कृपया राज्य चुनें (State required)';
+    }
+
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     if (!validate()) return;
+
+    setIsSaving(true);
+
+    const cleanName = formData.customerName.trim();
+    const cleanPhone = formData.phoneNumber.replace(/\D/g, '').slice(0, 10);
+    const cleanEmail = formData.email.trim();
+    const cleanAddress = formData.addressLine.trim();
+    const cleanLandmark = formData.landmark.trim();
+    const cleanCity = formData.city.trim();
+    const cleanState = formData.state.trim();
+    const cleanPincode = formData.pincode.replace(/\D/g, '').slice(0, 6);
+    const cleanNotes = formData.notes.trim();
+
+    // Reuse active Order ID if customer returned to edit address; otherwise create a new unique FS-XXXX ID
+    const orderId = orderDetails.orderId || generateUniqueOrderId();
+    const orderSummaryText = `Fin Sakhi x ${orderDetails.quantity} - ₹${orderDetails.total}`;
+
+    const formBody = new URLSearchParams();
+    formBody.append(GOOGLE_FORM_FIELDS.orderId, orderId);
+    formBody.append(GOOGLE_FORM_FIELDS.status, 'Address Saved - Pending Payment');
+    formBody.append(GOOGLE_FORM_FIELDS.fullName, cleanName);
+    formBody.append(GOOGLE_FORM_FIELDS.phoneNumber, cleanPhone);
+    formBody.append(GOOGLE_FORM_FIELDS.fullAddress, cleanAddress);
+    formBody.append(GOOGLE_FORM_FIELDS.landmark, cleanLandmark);
+    formBody.append(GOOGLE_FORM_FIELDS.city, cleanCity);
+    formBody.append(GOOGLE_FORM_FIELDS.pincode, cleanPincode);
+    formBody.append(GOOGLE_FORM_FIELDS.state, cleanState);
+    formBody.append(GOOGLE_FORM_FIELDS.orderSummary, orderSummaryText);
+
+    const submitPromise = fetch(GOOGLE_FORM_ACTION_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+      },
+      body: formBody.toString(),
+    }).catch((err) => {
+      console.error('Background order save warning:', err);
+    });
+
+    const minVisualDelay = new Promise<void>((resolve) => {
+      setTimeout(resolve, 450);
+    });
+
+    await Promise.all([submitPromise, minVisualDelay]);
+
+    setIsSaving(false);
 
     onProceedToPayment({
       ...orderDetails,
-      customerName: formData.customerName.trim(),
-      phoneNumber: formData.phoneNumber.trim(),
-      email: formData.email.trim(),
-      addressLine: formData.addressLine.trim(),
-      landmark: formData.landmark.trim(),
-      city: formData.city.trim(),
-      state: formData.state,
-      pincode: formData.pincode.trim(),
-      notes: formData.notes.trim(),
+      orderId,
+      customerName: cleanName,
+      phoneNumber: cleanPhone,
+      email: cleanEmail,
+      addressLine: cleanAddress,
+      landmark: cleanLandmark,
+      city: cleanCity,
+      state: cleanState,
+      pincode: cleanPincode,
+      notes: cleanNotes,
     });
   };
 
@@ -118,14 +199,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <h3 className="text-lg sm:text-xl font-bold mt-1 font-devanagari">
               डिलीवरी का पता दर्ज करें
             </h3>
-            <p className="text-xs text-rose-200 mt-0.5">
+            <p className="text-xs text-rose-200 mt-0.5 tabular-nums">
               Fin सखी · {orderDetails.quantity} प्रति · कुल: ₹{orderDetails.total}
+              {orderDetails.orderId ? ` · Order ${orderDetails.orderId}` : ''}
             </p>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+            disabled={isSaving}
+            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -147,6 +231,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 placeholder="उदा. स्नेहा शर्मा (e.g. Sneha Sharma)"
                 value={formData.customerName}
                 onChange={(e) => setFormData({ ...formData, customerName: e.target.value })}
+                disabled={isSaving}
                 className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 ${
                   errors.customerName
                     ? 'border-rose-400 focus:ring-rose-200'
@@ -169,11 +254,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <input
                   type="tel"
+                  inputMode="numeric"
                   maxLength={10}
                   placeholder="9876543210"
                   value={formData.phoneNumber}
-                  onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-                  className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 ${
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      phoneNumber: e.target.value.replace(/\D/g, '').slice(0, 10),
+                    })
+                  }
+                  disabled={isSaving}
+                  className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 tabular-nums ${
                     errors.phoneNumber
                       ? 'border-rose-400 focus:ring-rose-200'
                       : 'border-slate-300 focus:ring-rose-200 focus:border-rose-600'
@@ -196,6 +288,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   placeholder="name@example.com"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  disabled={isSaving}
                   className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-rose-200 focus:border-rose-600"
                 />
               </div>
@@ -212,6 +305,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               placeholder="मकान/फ्लैट सं., बिल्डिंग का नाम, गली/मोहल्ला..."
               value={formData.addressLine}
               onChange={(e) => setFormData({ ...formData, addressLine: e.target.value })}
+              disabled={isSaving}
               className={`w-full p-2.5 text-sm rounded-lg border focus:outline-hidden focus:ring-2 ${
                 errors.addressLine
                   ? 'border-rose-400 focus:ring-rose-200'
@@ -223,19 +317,27 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             )}
           </div>
 
-          {/* Landmark, City, State, Pincode */}
+          {/* Landmark, City, Pincode */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="col-span-2 sm:col-span-1">
               <label className="block text-xs font-semibold text-slate-800 mb-1">
-                लैंडमार्क (Landmark)
+                लैंडमार्क (Landmark) <span className="text-rose-600">*</span>
               </label>
               <input
                 type="text"
                 placeholder="उदा. मंदिर के पास"
                 value={formData.landmark}
                 onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
-                className="w-full p-2 text-sm rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-rose-200 focus:border-rose-600"
+                disabled={isSaving}
+                className={`w-full p-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 ${
+                  errors.landmark
+                    ? 'border-rose-400 focus:ring-rose-200'
+                    : 'border-slate-300 focus:ring-rose-200 focus:border-rose-600'
+                }`}
               />
+              {errors.landmark && (
+                <p className="text-[11px] text-rose-600 mt-1">{errors.landmark}</p>
+              )}
             </div>
 
             <div>
@@ -247,8 +349,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 placeholder="Navi Mumbai"
                 value={formData.city}
                 onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                className="w-full p-2 text-sm rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-rose-200 focus:border-rose-600"
+                disabled={isSaving}
+                className={`w-full p-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 ${
+                  errors.city
+                    ? 'border-rose-400 focus:ring-rose-200'
+                    : 'border-slate-300 focus:ring-rose-200 focus:border-rose-600'
+                }`}
               />
+              {errors.city && (
+                <p className="text-[11px] text-rose-600 mt-1">{errors.city}</p>
+              )}
             </div>
 
             <div>
@@ -257,28 +367,43 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </label>
               <input
                 type="text"
+                inputMode="numeric"
                 maxLength={6}
                 placeholder="400703"
                 value={formData.pincode}
-                onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
-                className={`w-full p-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 ${
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    pincode: e.target.value.replace(/\D/g, '').slice(0, 6),
+                  })
+                }
+                disabled={isSaving}
+                className={`w-full p-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 tabular-nums ${
                   errors.pincode
                     ? 'border-rose-400 focus:ring-rose-200'
                     : 'border-slate-300 focus:ring-rose-200 focus:border-rose-600'
                 }`}
               />
+              {errors.pincode && (
+                <p className="text-[11px] text-rose-600 mt-1">{errors.pincode}</p>
+              )}
             </div>
           </div>
 
           {/* State */}
           <div>
             <label className="block text-xs font-semibold text-slate-800 mb-1">
-              राज्य (State)
+              राज्य (State) <span className="text-rose-600">*</span>
             </label>
             <select
               value={formData.state}
               onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-              className="w-full p-2 text-sm rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-rose-200 focus:border-rose-600 bg-white"
+              disabled={isSaving}
+              className={`w-full p-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 bg-white ${
+                errors.state
+                  ? 'border-rose-400 focus:ring-rose-200'
+                  : 'border-slate-300 focus:ring-rose-200 focus:border-rose-600'
+              }`}
             >
               {INDIAN_STATES.map((st) => (
                 <option key={st} value={st}>
@@ -286,6 +411,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </option>
               ))}
             </select>
+            {errors.state && (
+              <p className="text-[11px] text-rose-600 mt-1">{errors.state}</p>
+            )}
           </div>
 
           {/* Delivery Note */}
@@ -294,20 +422,30 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <Truck className="w-4 h-4 text-rose-600 shrink-0" />
               <span>भारत भर में स्पीड पोस्ट / कूरियर द्वारा सुरक्षित डिलीवरी (₹40)</span>
             </div>
-            <span className="font-bold font-mono">₹{orderDetails.total}</span>
+            <span className="font-bold font-mono tabular-nums">₹{orderDetails.total}</span>
           </div>
 
           {/* Submit CTA */}
           <div className="pt-2">
             <button
               type="submit"
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-rose-700 hover:bg-rose-800 active:bg-rose-900 text-white font-semibold rounded-xl shadow-md transition-all cursor-pointer text-sm sm:text-base group"
+              disabled={isSaving}
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-rose-700 hover:bg-rose-800 active:bg-rose-900 disabled:bg-rose-400 text-white font-semibold rounded-xl shadow-md transition-all cursor-pointer disabled:cursor-wait text-sm sm:text-base group"
             >
-              <span>भुगतान करें (Proceed to Pay ₹{orderDetails.total})</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Saving details...</span>
+                </>
+              ) : (
+                <>
+                  <span>भुगतान करें (Proceed to Payment · ₹{orderDetails.total})</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                </>
+              )}
             </button>
             <p className="text-[11px] text-center text-slate-400 mt-2">
-              UPI · Google Pay · PhonePe · Paytm · QR Scanner
+              Your delivery address is saved automatically before payment · UPI & QR
             </p>
           </div>
         </form>

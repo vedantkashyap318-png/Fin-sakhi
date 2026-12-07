@@ -11,16 +11,14 @@ import { TermsModal } from './components/TermsModal';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { ShareModal } from './components/ShareModal';
 import { Footer } from './components/Footer';
-import { DynamicQrCode } from './components/DynamicQrCode';
+import { PublishedByCard } from './components/PublishedByCard';
 import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import {
   OrderDetails,
   SavedOrder,
   PERMANENT_SITE_URL,
-  OFFICIAL_UPI_ID,
-  OFFICIAL_PAYEE_NAME,
 } from './types';
-import { ArrowRight, Sparkles, QrCode, History } from 'lucide-react';
+import { Sparkles, QrCode, History } from 'lucide-react';
 
 export default function App() {
   const [quantity, setQuantity] = useState(1);
@@ -153,6 +151,10 @@ export default function App() {
 
   const handleOrderCompleted = (newOrder: SavedOrder) => {
     setOrders((prev) => [newOrder, ...prev]);
+    setOrderDetails((prev) => ({
+      ...prev,
+      orderId: undefined,
+    }));
     addToast({
       id: `order-toast-${Date.now()}`,
       type: 'order_success',
@@ -249,60 +251,8 @@ export default function App() {
         {/* Bottom Detailed Sections: Hindi Blurb, Highlights, Author Profile */}
         <BookDetailsSection />
 
-        {/* Dedicated QR Code Banner Section for Quick Pay */}
-        <section className="mt-12 bg-white rounded-2xl border border-rose-200/80 p-6 sm:p-8 shadow-xs">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-8">
-            <div className="space-y-3.5 text-center lg:text-left flex-1">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 border border-amber-200 rounded-lg text-xs font-semibold text-amber-900">
-                <QrCode className="w-3.5 h-3.5 text-amber-700" />
-                <span>Official UPI & GPay Payment</span>
-              </div>
-              <h3 className="text-xl sm:text-2xl font-bold text-slate-900 font-devanagari">
-                QR कोड स्कैन करके ₹{orderTotal} का भुगतान करें
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 font-devanagari leading-relaxed max-w-xl">
-                चयनित मात्रा (<strong>{quantity} प्रति</strong>) के अनुसार कुल राशि ₹{orderTotal} (₹{pricePerUnit * quantity} + ₹{deliveryCharge} डिलीवरी) सीधे Google Pay, PhonePe, Paytm अथवा किसी भी UPI ऐप से <strong>Pratima K</strong> के खाते में सुरक्षित स्थानांतरित होगी।
-              </p>
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 pt-1">
-                <span className="font-mono text-xs bg-slate-100 text-slate-800 font-bold px-3 py-1.5 rounded-lg border border-slate-200">
-                  UPI ID: {OFFICIAL_UPI_ID}
-                </span>
-                <span className="font-mono text-xs bg-rose-50 text-rose-800 font-extrabold px-3 py-1.5 rounded-lg border border-rose-200">
-                  Total: ₹{orderTotal}
-                </span>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-2">
-                <button
-                  onClick={handleOpenCheckout}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 bg-rose-700 hover:bg-rose-800 text-white font-semibold rounded-xl shadow-sm text-sm cursor-pointer transition-colors"
-                >
-                  <QrCode className="w-4 h-4" />
-                  <span>Open Payment Terminal (₹{orderTotal})</span>
-                </button>
-
-                <button
-                  onClick={handleOpenCheckout}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-sm cursor-pointer transition-colors"
-                >
-                  <span>Add Delivery Address</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Dynamic Auto-Amount QR Code Preview */}
-            <div className="shrink-0 flex flex-col items-center bg-rose-50/40 p-4 rounded-2xl border border-rose-200/80 shadow-2xs w-full max-w-[320px]">
-              <DynamicQrCode
-                amount={orderTotal}
-                quantity={quantity}
-                upiId={OFFICIAL_UPI_ID}
-                payeeName={OFFICIAL_PAYEE_NAME}
-                note={`Fin Sakhi Book (${quantity}x)`}
-              />
-            </div>
-          </div>
-        </section>
+        {/* Publisher Imprint Card (Replaces main-page QR so checkout starts at Step 1 Address) */}
+        <PublishedByCard />
       </main>
 
       {/* Footer */}

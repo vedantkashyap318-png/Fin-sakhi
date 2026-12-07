@@ -1,5 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { X, Check, Copy, ArrowLeft, MessageCircle, CheckCircle, Shield, QrCode, Phone, AlertCircle, Lock } from 'lucide-react';
+import {
+  X,
+  Check,
+  Copy,
+  ArrowLeft,
+  MessageCircle,
+  CheckCircle,
+  Shield,
+  QrCode,
+  Phone,
+  AlertCircle,
+  MapPin,
+} from 'lucide-react';
 import {
   OrderDetails,
   SavedOrder,
@@ -7,6 +19,7 @@ import {
   OFFICIAL_PAYEE_NAME,
   OFFICIAL_GPAY_PHONE,
   OFFICIAL_BANK_NAME,
+  generateUniqueOrderId,
 } from '../types';
 import { DynamicQrCode } from './DynamicQrCode';
 import { CheckoutStepIndicator } from './CheckoutStepIndicator';
@@ -57,7 +70,7 @@ interface PaymentModalProps {
   onClose: () => void;
   onBackToAddress: () => void;
   orderDetails: OrderDetails;
-  onOrderCompleted?: (order: SavedOrder) => void;
+  onOrderCompleted?: (newOrder: SavedOrder) => void;
 }
 
 export const PaymentModal: React.FC<PaymentModalProps> = ({
@@ -70,13 +83,17 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
   const [copiedAmount, setCopiedAmount] = useState(false);
+  const [copiedOrderId, setCopiedOrderId] = useState(false);
   const [paymentDone, setPaymentDone] = useState(false);
+
+  // Optional 12-digit UTR state (validates 12 unique digits only if entered)
   const [utr, setUtr] = useState('');
   const [utrFormatWarning, setUtrFormatWarning] = useState('');
   const [usedUtrs, setUsedUtrs] = useState<string[]>(() => loadStoredUsedUtrs());
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [submittedUtr, setSubmittedUtr] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<SavedOrder | null>(null);
+  const [fallbackOrderId, setFallbackOrderId] = useState('');
 
   useEffect(() => {
     if (isOpen) {
@@ -87,6 +104,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       setSubmittedUtr('');
       setConfirmedOrder(null);
       setUsedUtrs(loadStoredUsedUtrs());
+      setFallbackOrderId(orderDetails.orderId || generateUniqueOrderId());
     }
   }, [isOpen]);
 
@@ -95,49 +113,57 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const upiId = OFFICIAL_UPI_ID;
   const gpayPhone = OFFICIAL_GPAY_PHONE;
   const payeeName = OFFICIAL_PAYEE_NAME;
+  const activeOrderId = confirmedOrder?.orderId || orderDetails.orderId || fallbackOrderId;
   const amount = orderDetails.total.toFixed(2);
-  const transactionNote = `Fin Sakhi Book (${orderDetails.quantity}x)`;
 
   // Mandatory Customer Details Check
   const cleanCustomerName = orderDetails.customerName.trim();
   const cleanPhoneDigits = orderDetails.phoneNumber.replace(/\D/g, '');
   const cleanAddressLine = orderDetails.addressLine.trim();
+  const cleanLandmark = (orderDetails.landmark || '').trim();
   const cleanCity = orderDetails.city.trim();
+  const cleanState = orderDetails.state.trim();
   const cleanPincodeDigits = orderDetails.pincode.replace(/\D/g, '');
 
   const hasValidName = cleanCustomerName.length > 0;
   const hasValidPhone = cleanPhoneDigits.length >= 10;
   const hasValidAddress =
-    cleanAddressLine.length > 0 && cleanCity.length > 0 && cleanPincodeDigits.length === 6;
+    cleanAddressLine.length > 0 &&
+    cleanLandmark.length > 0 &&
+    cleanCity.length > 0 &&
+    cleanState.length > 0 &&
+    cleanPincodeDigits.length === 6;
   const hasValidCustomerDetails = hasValidName && hasValidPhone && hasValidAddress;
 
-  // UTR Validation & Duplicate Check
+  // Optional UTR Validation: blank is always allowed; if entered, must be 12 unique numeric digits
+  const isUtrEmpty = utr.length === 0;
   const isValidUtr = /^\d{12}$/.test(utr);
   const isDuplicateUtr = isValidUtr && usedUtrs.includes(utr);
-  const canSubmit = hasValidCustomerDetails && isValidUtr && !isDuplicateUtr && !hasSubmitted;
+  const isUtrAcceptable = isUtrEmpty || (isValidUtr && !isDuplicateUtr);
+  const canSubmit = hasValidCustomerDetails && isUtrAcceptable && !hasSubmitted;
 
-  const activeUtrForMessage = submittedUtr || utr;
+  const activeUtrForMessage = submittedUtr || (isValidUtr ? utr : '');
 
-  // Formatted WhatsApp confirmation message with mandatory customer details + verified 12-digit UTR
-  const whatsappMessage = `*New Order: Fin सखी (वित्तीय साक्षरता से सशक्त नारी)*
+  // Pre-filled optional WhatsApp receipt message with Order ID, saved address, and optional UTR
+  const whatsappMessage = `*Order Receipt: Fin सखी (वित्तीय साक्षरता से सशक्त नारी)*
 ------------------------------------
-*Order & Payment Verification:*
-${confirmedOrder ? `- Order ID: ${confirmedOrder.orderId}\n` : ''}- Quantity: ${orderDetails.quantity} copy (प्रतियां)
+*Order & Payment Summary:*
+- Order ID: ${activeOrderId}
+- Quantity: ${orderDetails.quantity} copy (प्रतियां)
 - Book Amount: ₹${orderDetails.pricePerUnit * orderDetails.quantity}
 - Delivery Charges: ₹${orderDetails.deliveryCharge}
 - Total Paid: ₹${orderDetails.total}
 - UPI Payment To: ${upiId} (${payeeName})
-- 12-Digit UPI UTR Ref: ${activeUtrForMessage}
-
-*Customer Delivery Address:*
+${activeUtrForMessage ? `- 12-Digit UPI UTR Ref: ${activeUtrForMessage}\n` : ''}
+*Saved Delivery Address:*
 - Name: ${cleanCustomerName}
 - Phone: ${orderDetails.phoneNumber.trim()}
 ${orderDetails.email ? `- Email: ${orderDetails.email.trim()}\n` : ''}- Address: ${cleanAddressLine}
-${orderDetails.landmark ? `- Landmark: ${orderDetails.landmark.trim()}\n` : ''}- City: ${cleanCity}, ${orderDetails.state} - PIN: ${orderDetails.pincode.trim()}
+${cleanLandmark ? `- Landmark: ${cleanLandmark}\n` : ''}- City: ${cleanCity}, ${cleanState} - PIN: ${orderDetails.pincode.trim()}
 ${orderDetails.notes ? `- Delivery Note: ${orderDetails.notes.trim()}\n` : ''}
-Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GPay/UPI (UTR: ${activeUtrForMessage}). Please verify and dispatch my book. Thank you!`;
+Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.total} for Order ${activeOrderId}${activeUtrForMessage ? ` (UTR: ${activeUtrForMessage})` : ''}. Please verify and dispatch my book. Thank you!`;
 
-  const whatsappUrl = `https://wa.me/917020378984?text=${encodeURIComponent(whatsappMessage)}`;
+  const whatsappUrl = `https://wa.me/91${gpayPhone}?text=${encodeURIComponent(whatsappMessage)}`;
 
   const handleUtrChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawValue = e.target.value;
@@ -158,18 +184,21 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
     if (!canSubmit) return null;
 
     setHasSubmitted(true);
-    setSubmittedUtr(utr);
+    const verifiedUtr = isValidUtr ? utr : '';
+    setSubmittedUtr(verifiedUtr);
 
-    const updatedUsedUtrs = Array.from(new Set([...usedUtrs, utr]));
-    setUsedUtrs(updatedUsedUtrs);
-    try {
-      localStorage.setItem(USED_UTRS_STORAGE_KEY, JSON.stringify(updatedUsedUtrs));
-    } catch (err) {
-      console.error('Error saving UTR to localStorage:', err);
+    if (verifiedUtr) {
+      const updatedUsedUtrs = Array.from(new Set([...usedUtrs, verifiedUtr]));
+      setUsedUtrs(updatedUsedUtrs);
+      try {
+        localStorage.setItem(USED_UTRS_STORAGE_KEY, JSON.stringify(updatedUsedUtrs));
+      } catch (err) {
+        console.error('Error saving UTR to localStorage:', err);
+      }
     }
 
     const newOrder: SavedOrder = {
-      orderId: `FS-${Math.floor(100000 + Math.random() * 900000)}`,
+      orderId: activeOrderId,
       timestamp: new Date().toLocaleDateString('en-IN', {
         day: 'numeric',
         month: 'short',
@@ -182,11 +211,12 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
       customerName: cleanCustomerName,
       phoneNumber: orderDetails.phoneNumber.trim(),
       city: cleanCity,
-      state: orderDetails.state,
+      state: cleanState,
       addressLine: cleanAddressLine,
+      landmark: cleanLandmark,
       pincode: orderDetails.pincode.trim(),
       upiId,
-      utr,
+      utr: verifiedUtr || undefined,
       status: 'Payment Recorded',
     };
 
@@ -250,6 +280,21 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
     });
   };
 
+  const handleCopyOrderId = () => {
+    void copyText(activeOrderId, () => {
+      setCopiedOrderId(true);
+      setTimeout(() => setCopiedOrderId(false), 2500);
+    });
+  };
+
+  const summaryName = confirmedOrder?.customerName || cleanCustomerName;
+  const summaryPhone = confirmedOrder?.phoneNumber || orderDetails.phoneNumber.trim();
+  const summaryAddress = confirmedOrder?.addressLine || cleanAddressLine;
+  const summaryLandmark = confirmedOrder?.landmark || cleanLandmark;
+  const summaryCity = confirmedOrder?.city || cleanCity;
+  const summaryState = confirmedOrder?.state || cleanState;
+  const summaryPincode = confirmedOrder?.pincode || orderDetails.pincode.trim();
+
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-rose-100 overflow-hidden my-6">
@@ -258,6 +303,7 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
           <div className="flex items-center gap-3">
             {!paymentDone && (
               <button
+                type="button"
                 onClick={onBackToAddress}
                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
                 title="Back to address"
@@ -270,12 +316,13 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
                 {paymentDone ? 'Step 3 of 3: Order Confirmation' : 'Step 2 of 3: Payment Settlement'}
               </div>
               <h3 className="text-lg sm:text-xl font-bold font-devanagari">
-                {paymentDone ? 'ऑर्डर कन्फर्मेशन (Confirmation)' : 'सुरक्षित UPI एवं QR भुगतान'}
+                {paymentDone ? 'ऑर्डर कन्फर्मेशन (Order Confirmed)' : 'सुरक्षित UPI एवं QR भुगतान'}
               </h3>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
           >
@@ -285,118 +332,182 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
 
         <CheckoutStepIndicator
           currentStep={paymentDone ? 3 : 2}
-          onStepClick={!paymentDone ? (step) => {
-            if (step === 1) onBackToAddress();
-          } : undefined}
+          onStepClick={
+            !paymentDone
+              ? (step) => {
+                  if (step === 1) onBackToAddress();
+                }
+              : undefined
+          }
         />
 
         {paymentDone ? (
-          /* Order Confirmed Screen */
-          <div className="p-6 sm:p-8 text-center space-y-4">
-            <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
-              <CheckCircle className="w-10 h-10" />
-            </div>
+          /* Step 3: Clean Mobile-Friendly Order Confirmation Screen */
+          <div className="p-5 sm:p-7 space-y-5 max-h-[80vh] overflow-y-auto">
+            <div className="text-center space-y-2">
+              <div className="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
+                <CheckCircle className="w-8 h-8" />
+              </div>
 
-            <div>
-              <h4 className="text-xl font-bold text-slate-900 font-devanagari">
-                भुगतान अनुरोध दर्ज हुआ! (Order Recorded)
+              <h4 className="text-lg sm:text-xl font-bold text-slate-900 font-devanagari">
+                ऑर्डर सफलतापूर्वक दर्ज हुआ! (Order Confirmed)
               </h4>
-              <p className="text-sm text-slate-600 mt-1">
-                धन्यवाद {orderDetails.customerName || 'जी'}! आपका ऑर्डर पंजीकृत हो गया है।
+              <p className="text-xs sm:text-sm text-slate-600">
+                धन्यवाद {summaryName || 'जी'}! आपका डिलीवरी पता और ऑर्डर विवरण सुरक्षित रूप से सेव हो चुके हैं।
               </p>
             </div>
 
-            <div className="bg-rose-50/70 p-4 rounded-xl border border-rose-100 text-left text-xs space-y-2">
-              {confirmedOrder && (
-                <div className="flex justify-between font-semibold text-slate-800">
-                  <span>ऑर्डर आईडी (Order ID):</span>
-                  <span className="font-mono">{confirmedOrder.orderId}</span>
+            {/* Order ID & Payment Summary Card */}
+            <div className="bg-rose-50/70 p-4 rounded-xl border border-rose-200/80 space-y-3 text-xs sm:text-sm">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-rose-200/70">
+                <div>
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Order ID (ऑर्डर आईडी)
+                  </span>
+                  <span className="font-mono font-extrabold text-base sm:text-lg text-rose-900 tabular-nums">
+                    {activeOrderId}
+                  </span>
                 </div>
-              )}
-              <div className="flex justify-between font-semibold text-slate-800">
-                <span>पुस्तकों की संख्या:</span>
-                <span>{orderDetails.quantity} प्रति (Copies)</span>
+                <button
+                  type="button"
+                  onClick={handleCopyOrderId}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg text-xs font-semibold text-rose-800 cursor-pointer transition-colors"
+                >
+                  {copiedOrderId ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>{copiedOrderId ? 'Copied' : 'Copy ID'}</span>
+                </button>
               </div>
-              <div className="flex justify-between font-bold text-rose-800 text-sm">
-                <span>कुल भुगतान:</span>
-                <span>₹{orderDetails.total}</span>
-              </div>
-              {activeUtrForMessage && (
-                <div className="flex justify-between font-semibold text-emerald-800">
-                  <span>UPI UTR Reference:</span>
-                  <span className="font-mono">{activeUtrForMessage}</span>
+
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between text-slate-700">
+                  <span>पुस्तक एवं मात्रा (Book & Qty):</span>
+                  <span className="font-semibold text-slate-900 tabular-nums">
+                    Fin सखी × {orderDetails.quantity}
+                  </span>
                 </div>
-              )}
-              <div className="flex justify-between text-slate-600">
-                <span>डिलीवरी का पता:</span>
-                <span className="text-right truncate max-w-[200px]">
-                  {orderDetails.addressLine}, {orderDetails.city}
-                </span>
+                <div className="flex justify-between font-bold text-rose-900 text-sm">
+                  <span>कुल राशि (Total Payable):</span>
+                  <span className="font-mono tabular-nums">₹{orderDetails.total}</span>
+                </div>
+                {activeUtrForMessage && (
+                  <div className="flex justify-between text-emerald-800 font-semibold">
+                    <span>UPI UTR Reference:</span>
+                    <span className="font-mono tabular-nums">{activeUtrForMessage}</span>
+                  </div>
+                )}
               </div>
             </div>
 
-            <p className="text-xs text-slate-500 font-devanagari">
-              कृपया नीचे दिए बटन पर क्लिक करके लेखक को व्हाट्सएप पर डिलीवरी पता और UTR सूचना भेजें ताकि तुरंत पार्सल भेजा जा सके:
+            {/* Saved Delivery Address Card */}
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-left space-y-1.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <MapPin className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                <span>सेव किया गया डिलीवरी पता (Saved Delivery Address)</span>
+              </div>
+              <div className="text-xs text-slate-700 leading-relaxed pt-0.5 space-y-0.5">
+                <p className="font-semibold text-slate-900">
+                  {summaryName} · <span className="font-mono tabular-nums">{summaryPhone}</span>
+                </p>
+                <p>{summaryAddress}</p>
+                {summaryLandmark && (
+                  <p className="text-slate-600">Landmark: {summaryLandmark}</p>
+                )}
+                <p>
+                  {summaryCity}, {summaryState} -{' '}
+                  <span className="font-mono font-semibold tabular-nums">{summaryPincode}</span>
+                </p>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-center text-slate-500 leading-relaxed">
+              Your Order ID <strong className="font-mono text-slate-700">{activeOrderId}</strong> is already recorded for payment matching. Sending a WhatsApp receipt below is completely optional.
             </p>
 
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold rounded-xl shadow-md transition-colors text-sm"
-            >
-              <MessageCircle className="w-5 h-5" />
-              <span>WhatsApp पर पार्सल डिस्पैच सूचना भेजें</span>
-            </a>
+            {/* Primary Done + Optional WhatsApp Receipt */}
+            <div className="space-y-2.5 pt-1">
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold rounded-xl shadow-sm transition-colors text-xs sm:text-sm"
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <span>Send Receipt on WhatsApp (Optional)</span>
+              </a>
 
-            <button
-              onClick={onClose}
-              className="text-xs text-slate-400 hover:text-slate-600 underline pt-2 cursor-pointer"
-            >
-              बंद करें (Close)
-            </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl transition-colors text-xs sm:text-sm cursor-pointer"
+              >
+                बंद करें (Done)
+              </button>
+            </div>
           </div>
         ) : (
-          /* Payment Terminal */
-          <div className="p-5 sm:p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+          /* Step 2: Auto-Matched UPI Payment Terminal */
+          <div className="p-5 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+            {/* Prominent Order ID Strip */}
+            <div className="bg-slate-900 text-white rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] text-rose-200 font-medium">
+                  Address Saved · Your Order ID
+                </div>
+                <div className="text-lg sm:text-xl font-extrabold font-mono tracking-wide tabular-nums">
+                  {activeOrderId}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyOrderId}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold cursor-pointer transition-colors shrink-0"
+              >
+                {copiedOrderId ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                <span>{copiedOrderId ? 'Copied!' : 'Copy ID'}</span>
+              </button>
+            </div>
+
             {/* Amount Callout */}
-            <div className="bg-rose-50/70 rounded-xl p-4 border border-rose-200/60 flex items-center justify-between">
+            <div className="bg-rose-50/70 rounded-xl p-4 border border-rose-200/60 flex items-center justify-between gap-3">
               <div>
                 <span className="text-xs font-semibold text-rose-900/80 block">
-                  कुल देय राशि (Payable Amount)
+                  कुल देय राशि (Total Payable)
                 </span>
-                <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono tabular-nums">
+                <span className="text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
                   ₹{orderDetails.total}
                 </span>
-                <span className="text-[11px] text-slate-500 block mt-0.5">
-                  ({orderDetails.quantity} प्रति × ₹{orderDetails.pricePerUnit} + ₹{orderDetails.deliveryCharge} डिलीवरी)
+                <span className="block text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                  Fin सखी ({orderDetails.quantity} प्रति · ₹{orderDetails.pricePerUnit * orderDetails.quantity}) + ₹{orderDetails.deliveryCharge} डिलीवरी
                 </span>
               </div>
 
               <button
+                type="button"
                 onClick={handleCopyAmount}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-rose-200 rounded-lg text-xs font-semibold text-rose-800 hover:bg-rose-100 transition-colors shadow-2xs cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg text-xs font-semibold text-rose-800 cursor-pointer transition-colors shrink-0"
               >
                 {copiedAmount ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedAmount ? 'Copied' : 'Copy ₹'}</span>
+                <span>{copiedAmount ? 'Copied' : `Copy ₹${orderDetails.total}`}</span>
               </button>
             </div>
 
-            {/* Method 1 (Recommended · Zero Bank Limit Error): Direct Pay via UPI ID or Number */}
-            <div className="bg-emerald-50/50 p-4 rounded-xl border border-emerald-200 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-xs font-bold text-emerald-900 uppercase tracking-wider block">
-                    Recommended · Zero Bank Limit Error
-                  </span>
-                  <p className="text-xs text-slate-700 font-devanagari mt-0.5 leading-relaxed">
-                    GPay / PhonePe ऐप सीधे खोलें और नीचे दिए <strong>UPI ID</strong> या <strong>मोबाइल नंबर</strong> पर{' '}
-                    <strong className="font-mono text-slate-900">₹{orderDetails.total}</strong> भेजें (इसमें बैंक लिमिट एरर नहीं आता):
-                  </p>
-                </div>
-              </div>
+            {/* Method 1: Direct Copyable UPI ID & Phone (No external app intent redirects) */}
+            <div className="bg-emerald-50/70 p-3.5 rounded-xl border border-emerald-200/80 space-y-2.5">
+              <p className="text-xs text-slate-700 font-devanagari leading-relaxed">
+                GPay / PhonePe ऐप सीधे खोलें और नीचे दिए <strong>UPI ID</strong> या <strong>मोबाइल नंबर</strong> पर{' '}
+                <strong className="font-mono text-slate-900">₹{orderDetails.total}</strong> भेजें (रिमार्क में{' '}
+                <strong className="font-mono text-slate-900">{activeOrderId}</strong> लिखें — इसमें बैंक लिमिट एरर नहीं आता):
+              </p>
 
-              <div className="flex items-center justify-between bg-white px-3 py-2.5 rounded-lg border border-emerald-200/80 shadow-2xs">
+              <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-emerald-200/80 shadow-2xs">
                 <div>
                   <span className="font-mono font-bold text-sm text-slate-900 select-all">
                     {upiId}
@@ -415,7 +526,7 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
                 </button>
               </div>
 
-              <div className="flex items-center justify-between bg-white px-3 py-2.5 rounded-lg border border-emerald-200/80 shadow-2xs">
+              <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-emerald-200/80 shadow-2xs">
                 <div className="flex items-center gap-2">
                   <Phone className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                   <div>
@@ -438,28 +549,28 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
               </div>
             </div>
 
-            {/* Method 2: Dynamic QR Code Generated as per Quantity / Amount */}
+            {/* Method 2: Dynamic Auto-Amount QR Code Only (No External UPI App Links) */}
             <div className="border border-rose-200/80 rounded-2xl p-4 bg-gradient-to-b from-rose-50/40 via-white to-rose-50/40 text-center space-y-3">
               <div className="flex items-center justify-between text-xs font-bold text-slate-800 uppercase tracking-wide px-1">
                 <div className="flex items-center gap-1.5">
                   <QrCode className="w-4 h-4 text-rose-600" />
                   <span>Scan to Pay · ₹{orderDetails.total}</span>
                 </div>
-                <span className="text-[11px] font-mono text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                <span className="text-[11px] font-mono text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 tabular-nums">
                   {orderDetails.quantity} {orderDetails.quantity === 1 ? 'Copy' : 'Copies'}
                 </span>
               </div>
 
-              {/* Dynamic QR component */}
+              {/* Dynamic Auto-Amount QR with tn=ORDER_ID */}
               <DynamicQrCode
                 amount={orderDetails.total}
                 quantity={orderDetails.quantity}
                 upiId={upiId}
                 payeeName={payeeName}
-                note={transactionNote}
+                note={activeOrderId}
               />
 
-              <div className="text-xs text-slate-600 font-devanagari space-y-0.5">
+              <div className="text-xs text-slate-600 font-devanagari space-y-0.5 pt-0.5">
                 <p className="font-semibold text-slate-800">
                   दूसरे फ़ोन के कैमरा / GPay स्कैनर से सीधे स्कैन करें
                 </p>
@@ -469,23 +580,25 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
               </div>
             </div>
 
-            {/* Mandatory 12-Digit UTR Input Directly Below QR Code */}
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
+            {/* Optional 12-Digit UTR / Transaction ID Input */}
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="upi-utr-input"
                   className="block text-xs font-bold text-slate-800"
                 >
-                  Enter 12-digit UPI UTR Transaction Reference Number{' '}
-                  <span className="text-rose-600">*</span>
+                  12-digit UPI UTR / Transaction ID{' '}
+                  <span className="font-normal text-slate-500">(Optional)</span>
                 </label>
-                <span
-                  className={`text-[11px] font-mono font-semibold tabular-nums ${
-                    isValidUtr && !isDuplicateUtr ? 'text-emerald-700' : 'text-slate-500'
-                  }`}
-                >
-                  {utr.length}/12
-                </span>
+                {utr.length > 0 && (
+                  <span
+                    className={`text-[11px] font-mono font-semibold tabular-nums ${
+                      isValidUtr && !isDuplicateUtr ? 'text-emerald-700' : 'text-slate-500'
+                    }`}
+                  >
+                    {utr.length}/12
+                  </span>
+                )}
               </div>
 
               <input
@@ -495,7 +608,7 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
                 pattern="[0-9]*"
                 maxLength={12}
                 autoComplete="off"
-                placeholder="उदा. 431209876543 (12 numeric digits)"
+                placeholder="Optional: Enter 12-digit UTR or leave blank"
                 value={utr}
                 onChange={handleUtrChange}
                 className={`w-full px-3.5 py-2.5 text-sm font-mono tracking-wider rounded-lg border bg-white focus:outline-hidden focus:ring-2 ${
@@ -507,12 +620,12 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
                 }`}
               />
 
-              {/* Validation & Duplicate Feedback */}
+              {/* Optional UTR Feedback */}
               {isDuplicateUtr ? (
                 <p className="flex items-start gap-1.5 text-xs font-medium text-rose-700">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
                   <span>
-                    This UTR number has already been used for an order. Please enter a new payment reference.
+                    This UTR number has already been used for an order. Enter a new 12-digit UTR or clear the field to confirm without UTR.
                   </span>
                 </p>
               ) : utrFormatWarning ? (
@@ -524,17 +637,17 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
                 <p className="flex items-start gap-1.5 text-xs font-medium text-rose-700">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
                   <span>
-                    Please enter an exact 12-digit numeric UTR number ({utr.length}/12 digits entered).
+                    Enter all 12 numeric digits ({utr.length}/12), or clear this optional box to confirm immediately.
                   </span>
                 </p>
               ) : isValidUtr ? (
                 <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
                   <Check className="w-4 h-4 shrink-0 text-emerald-600" />
-                  <span>Valid 12-digit UTR verified. Ready to confirm order.</span>
+                  <span>Valid 12-digit UTR added. Ready to confirm order.</span>
                 </p>
               ) : (
                 <p className="text-[11px] text-slate-500">
-                  पेमेंट करने के बाद अपने GPay / PhonePe / Paytm ऐप से 12-अंकों का UTR / UPI Ref No. यहाँ दर्ज करें।
+                  वैकल्पिक (Optional): आप इसे खाली छोड़कर भी सीधे नीचे दिए बटन से ऑर्डर कन्फर्म कर सकते हैं।
                 </p>
               )}
 
@@ -542,7 +655,7 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
               {!hasValidCustomerDetails && (
                 <div className="mt-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
                   <span>
-                    Please complete your Name, 10-digit Phone, and Delivery Address before submitting.
+                    Please complete all mandatory delivery address fields before confirming.
                   </span>
                   <button
                     type="button"
@@ -555,34 +668,8 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
               )}
             </div>
 
-            {/* Locked WhatsApp Confirmation & Order Complete Buttons */}
+            {/* Primary Order Confirmation Button (Never blocked by blank UTR) */}
             <div className="space-y-2 pt-2 border-t border-slate-100">
-              {canSubmit ? (
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    commitOrderOnce();
-                    setPaymentDone(true);
-                  }}
-                  className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold rounded-xl shadow-md transition-colors text-xs sm:text-sm"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>WhatsApp पर भुगतान व पता भेजें (+91 7020378984)</span>
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-slate-200 text-slate-400 font-semibold rounded-xl cursor-not-allowed text-xs sm:text-sm"
-                >
-                  <Lock className="w-4 h-4" />
-                  <span>WhatsApp पर भुगतान व पता भेजें (+91 7020378984)</span>
-                </button>
-              )}
-
               <button
                 type="button"
                 disabled={!canSubmit}
@@ -592,13 +679,14 @@ Namaste Pratima K / Vedant K, I have transferred ₹${orderDetails.total} via GP
                     setPaymentDone(true);
                   }
                 }}
-                className={`w-full py-2.5 px-4 font-semibold rounded-xl transition-colors text-xs sm:text-sm ${
+                className={`w-full flex items-center justify-center gap-2 py-3 px-4 font-semibold rounded-xl transition-colors text-xs sm:text-sm ${
                   canSubmit
-                    ? 'bg-slate-800 hover:bg-slate-900 text-white cursor-pointer shadow-xs'
-                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                    ? 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white cursor-pointer shadow-md'
+                    : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                 }`}
               >
-                मैंने भुगतान कर दिया है (I have completed payment)
+                <CheckCircle className="w-4 h-4" />
+                <span>मैंने भुगतान कर दिया है (Confirm Order · {activeOrderId})</span>
               </button>
             </div>
 
