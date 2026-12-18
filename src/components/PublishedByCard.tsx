@@ -16,8 +16,9 @@ export const PublishedByCard: React.FC = () => {
 
   return (
     <section
+      id="published-by"
       aria-labelledby="published-by-heading"
-      className="mt-12 bg-white rounded-2xl border border-rose-200/80 shadow-xs overflow-hidden"
+      className="mt-12 bg-white rounded-2xl border border-rose-200/80 shadow-xs overflow-hidden scroll-mt-20"
     >
       {/* Subtle maroon & gold editorial top bar */}
       <div className="h-1.5 w-full bg-gradient-to-r from-rose-900 via-amber-500 to-rose-900" />

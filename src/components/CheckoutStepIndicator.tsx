@@ -1,9 +1,11 @@
 import React from 'react';
 import { Check } from 'lucide-react';
+import { BookThemeTokens } from '../data/books';
 
 interface CheckoutStepIndicatorProps {
   currentStep: 1 | 2 | 3;
   onStepClick?: (step: 1 | 2) => void;
+  theme?: BookThemeTokens;
 }
 
 const STEPS: ReadonlyArray<{ id: 1 | 2 | 3; label: string }> = [
@@ -15,11 +17,17 @@ const STEPS: ReadonlyArray<{ id: 1 | 2 | 3; label: string }> = [
 export const CheckoutStepIndicator: React.FC<CheckoutStepIndicatorProps> = ({
   currentStep,
   onStepClick,
+  theme,
 }) => {
+  const barBg = theme?.stepBarBg || 'bg-rose-50/70 border-b border-rose-100';
+  const activeNode = theme?.stepNodeActive || 'bg-rose-700 text-white ring-4 ring-rose-200/80';
+  const activeLabel = theme?.stepLabelActive || 'text-rose-950 font-bold';
+  const pendingConnector = theme?.stepConnectorPending || 'bg-rose-200';
+
   return (
     <nav
       aria-label="Checkout progress"
-      className="bg-rose-50/70 border-b border-rose-100 px-4 sm:px-6 py-3"
+      className={`${barBg} px-4 sm:px-6 py-3`}
     >
       <ol className="flex items-center justify-between gap-2">
         {STEPS.map((step, index) => {
@@ -33,7 +41,7 @@ export const CheckoutStepIndicator: React.FC<CheckoutStepIndicatorProps> = ({
                 isCompleted
                   ? 'bg-emerald-600 text-white'
                   : isCurrent
-                  ? 'bg-rose-700 text-white ring-4 ring-rose-200/80'
+                  ? activeNode
                   : 'bg-white border border-slate-300 text-slate-400'
               }`}
             >
@@ -51,7 +59,7 @@ export const CheckoutStepIndicator: React.FC<CheckoutStepIndicatorProps> = ({
                 isCompleted
                   ? 'text-emerald-800 font-semibold'
                   : isCurrent
-                  ? 'text-rose-950 font-bold'
+                  ? activeLabel
                   : 'text-slate-400 font-medium'
               }`}
             >
@@ -89,7 +97,7 @@ export const CheckoutStepIndicator: React.FC<CheckoutStepIndicatorProps> = ({
                 <li aria-hidden="true" className="flex-1 min-w-4">
                   <div
                     className={`h-0.5 w-full rounded-full transition-colors ${
-                      step.id < currentStep ? 'bg-emerald-500' : 'bg-rose-200'
+                      step.id < currentStep ? 'bg-emerald-500' : pendingConnector
                     }`}
                   />
                 </li>

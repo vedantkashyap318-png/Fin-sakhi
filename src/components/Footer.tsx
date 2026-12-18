@@ -1,7 +1,11 @@
 import React from 'react';
-import { Phone, Mail, MapPin, MessageCircle, Heart } from 'lucide-react';
+import { Phone, Mail, MapPin, MessageCircle } from 'lucide-react';
+import { BookConfig } from '../data/books';
+import { OFFICIAL_GPAY_PHONE } from '../types';
 
 interface FooterProps {
+  book: BookConfig;
+  orderTotal: number;
   onContactClick: () => void;
   onTermsClick: () => void;
   onPayClick: () => void;
@@ -9,30 +13,36 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({
+  book,
+  orderTotal,
   onContactClick,
   onTermsClick,
   onPayClick,
   onOrderHistoryClick,
 }) => {
+  const { theme } = book;
+  const whatsappUrl = `https://wa.me/91${OFFICIAL_GPAY_PHONE}?text=${encodeURIComponent(
+    book.whatsappInquiryMessage
+  )}`;
+
   return (
     <footer className="bg-slate-900 text-slate-300 mt-16 border-t border-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pb-10 border-b border-slate-800">
-          {/* Col 1: Brand & Synopsis */}
+          {/* Col 1: Active Book Brand & Synopsis */}
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xl font-bold text-white font-devanagari">
-              <span className="text-rose-400">Fin</span>
-              <span>सखी</span>
+            <div className="text-xl font-bold text-white font-devanagari">
+              <span className={theme.footerTitleAccent}>{book.title}</span>
             </div>
-            <p className="text-xs text-rose-300/80 font-devanagari">
-              वित्तीय साक्षरता से सशक्त नारी
+            <p className={`text-xs ${theme.footerSubtext} font-devanagari`}>
+              {book.subtitle}
             </p>
             <p className="text-xs text-slate-400 leading-relaxed font-devanagari">
-              हर महिला के आर्थिक रूप से आत्मनिर्भर और सशक्त बनने के लिए व्यावहारिक मार्गदर्शिका। लेखिका: प्रतिमा (बैंकर एवं कवयित्री)।
+              {book.footerBlurb}
             </p>
             <div className="pt-2">
-              <span className="text-xs font-mono text-slate-400">
-                ISBN: 978-93-5915-918-8 · MRP ₹465
+              <span className="text-xs font-mono text-slate-400 tabular-nums">
+                ISBN: {book.isbn} · MRP ₹{book.pricePerUnit} · {book.publisher}
               </span>
             </div>
           </div>
@@ -45,17 +55,19 @@ export const Footer: React.FC<FooterProps> = ({
             <ul className="space-y-2 text-xs">
               <li>
                 <button
+                  type="button"
                   onClick={onPayClick}
-                  className="hover:text-rose-400 transition-colors cursor-pointer text-left"
+                  className={`${theme.footerHoverLink} transition-colors cursor-pointer text-left tabular-nums`}
                 >
-                  Order Book · ₹505 (Incl. Delivery)
+                  Order Book · ₹{orderTotal} (Incl. Delivery)
                 </button>
               </li>
               {onOrderHistoryClick && (
                 <li>
                   <button
+                    type="button"
                     onClick={onOrderHistoryClick}
-                    className="hover:text-rose-400 transition-colors cursor-pointer text-left"
+                    className={`${theme.footerHoverLink} transition-colors cursor-pointer text-left`}
                   >
                     View Order History (पूर्व ऑर्डर)
                   </button>
@@ -63,23 +75,25 @@ export const Footer: React.FC<FooterProps> = ({
               )}
               <li>
                 <button
+                  type="button"
                   onClick={onTermsClick}
-                  className="hover:text-rose-400 transition-colors cursor-pointer text-left"
+                  className={`${theme.footerHoverLink} transition-colors cursor-pointer text-left`}
                 >
                   Store Terms & Conditions
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
                   onClick={onContactClick}
-                  className="hover:text-rose-400 transition-colors cursor-pointer text-left"
+                  className={`${theme.footerHoverLink} transition-colors cursor-pointer text-left`}
                 >
                   Contact Us (Let’s Get Talking)
                 </button>
               </li>
               <li>
                 <a
-                  href="https://wa.me/917020378984?text=Namaste!%20I%20want%20to%20order%20the%20book%20'Fin%20%E0%A4%B8%E0%A4%96%E0%A5%80'%20by%20author%20pratima%20k.%20Please%20guide%20me."
+                  href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-emerald-400 transition-colors text-left flex items-center gap-1.5"
@@ -99,7 +113,7 @@ export const Footer: React.FC<FooterProps> = ({
 
             <div className="p-3.5 bg-slate-800/80 rounded-xl border border-slate-700/80 space-y-2 text-xs">
               <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <MapPin className={`w-4 h-4 ${theme.footerPinIcon} shrink-0 mt-0.5`} />
                 <div>
                   <span className="font-semibold text-white block">Vedant K</span>
                   <span className="text-slate-300">navi mumbai, Maharashtra</span>
@@ -116,11 +130,11 @@ export const Footer: React.FC<FooterProps> = ({
                 </a>
 
                 <a
-                  href="tel:+917020378984"
+                  href={`tel:+91${OFFICIAL_GPAY_PHONE}`}
                   className="flex items-center gap-2 text-slate-300 hover:text-white transition-colors"
                 >
                   <Phone className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="font-mono">+91 7020378984</span>
+                  <span className="font-mono">+91 {OFFICIAL_GPAY_PHONE}</span>
                 </a>
               </div>
             </div>
@@ -134,7 +148,7 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Bottom copyright & attribution */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div>
-            © {new Date().getFullYear()} Fin सखी (वित्तीय साक्षरता से सशक्त नारी). All rights reserved.
+            © {new Date().getFullYear()} {book.title} (लेखिका: प्रतिमा). All rights reserved.
           </div>
           <div className="flex items-center gap-1">
             <span>Direct Author Storefront</span>

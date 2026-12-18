@@ -24,9 +24,15 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
   return (
     <div className="fixed bottom-16 sm:bottom-6 left-4 right-4 sm:right-auto sm:left-6 z-50 pointer-events-none flex flex-col gap-2.5 max-w-sm w-full">
       {toasts.map((toast) => {
+        const toastBookTitle = toast.order?.bookTitle || 'Fin सखी';
+        const toastQtyLabel = toast.order
+          ? toast.order.isCombo
+            ? `${toast.order.quantity} + ${Math.max(1, toast.order.comboQuantity || 1)} Combo copies`
+            : `${toast.order.quantity} copies`
+          : '';
         const whatsappUrl = toast.order
           ? `https://wa.me/917020378984?text=${encodeURIComponent(
-              `Namaste Pratima K / Vedant K, I have placed order ${toast.order.orderId} for ${toast.order.quantity} copies of Fin सखी (₹${toast.order.total}${toast.order.utr ? `, UTR: ${toast.order.utr}` : ''}). Customer: ${toast.order.customerName} (${toast.order.phoneNumber}). Address: ${toast.order.addressLine}, ${toast.order.city}, ${toast.order.state} - ${toast.order.pincode}. Thank you!`
+              `Namaste Pratima K / Vedant K, I have placed order ${toast.order.orderId} for ${toastQtyLabel} of ${toastBookTitle} (₹${toast.order.total}${toast.order.utr ? `, UTR: ${toast.order.utr}` : ''}). Customer: ${toast.order.customerName} (${toast.order.phoneNumber}). Address: ${toast.order.addressLine}, ${toast.order.city}, ${toast.order.state} - ${toast.order.pincode}. Thank you!`
             )}`
           : 'https://wa.me/917020378984';
 

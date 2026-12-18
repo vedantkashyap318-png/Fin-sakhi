@@ -1,5 +1,14 @@
+export type BookId = 'fin-sakhi' | 'cancer-kash-se-aas-ka-safar';
+
 export interface OrderDetails {
   orderId?: string;
+  bookId?: BookId;
+  bookTitle?: string;
+  isCombo?: boolean;
+  comboBookId?: BookId;
+  comboBookTitle?: string;
+  comboPrice?: number;
+  comboQuantity?: number;
   quantity: number;
   pricePerUnit: number;
   deliveryCharge: number;
@@ -19,6 +28,7 @@ export interface OrderDetails {
 export interface BookSlide {
   id: string;
   title: string;
+  hindiTitle: string;
   subtitle: string;
   imageUrl: string;
   badge: string;
@@ -27,6 +37,13 @@ export interface BookSlide {
 
 export interface SavedOrder {
   orderId: string;
+  bookId?: BookId;
+  bookTitle?: string;
+  isCombo?: boolean;
+  comboBookId?: BookId;
+  comboBookTitle?: string;
+  comboPrice?: number;
+  comboQuantity?: number;
   timestamp: string;
   quantity: number;
   total: number;

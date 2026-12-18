@@ -1,12 +1,18 @@
 import React from 'react';
 import { OFFICIAL_GPAY_PHONE } from '../types';
 
-const WHATSAPP_ORDER_MESSAGE =
+const DEFAULT_WHATSAPP_ORDER_MESSAGE =
   "Namaste! I want to order the book 'Fin सखी' by author pratima k. Please guide me.";
 
-export const FloatingWhatsAppButton: React.FC = () => {
+interface FloatingWhatsAppButtonProps {
+  message?: string;
+}
+
+export const FloatingWhatsAppButton: React.FC<FloatingWhatsAppButtonProps> = ({
+  message = DEFAULT_WHATSAPP_ORDER_MESSAGE,
+}) => {
   const whatsappUrl = `https://wa.me/91${OFFICIAL_GPAY_PHONE}?text=${encodeURIComponent(
-    WHATSAPP_ORDER_MESSAGE
+    message
   )}`;
 
   return (

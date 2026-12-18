@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { X, MapPin, User, Phone, Mail, ArrowRight, Truck, Loader2 } from 'lucide-react';
+import { X, MapPin, User, Phone, Mail, ArrowRight, Truck, Loader2, Plus, Minus } from 'lucide-react';
 import {
   OrderDetails,
   GOOGLE_FORM_ACTION_URL,
   GOOGLE_FORM_FIELDS,
   generateUniqueOrderId,
 } from '../types';
+import { BookConfig, BOOKS_CATALOG, ORDERED_BOOKS } from '../data/books';
 import { CheckoutStepIndicator } from './CheckoutStepIndicator';
 
 interface CheckoutModalProps {
+  book: BookConfig;
   isOpen: boolean;
   onClose: () => void;
   orderDetails: OrderDetails;
@@ -43,11 +45,13 @@ const INDIAN_STATES = [
 ];
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
+  book,
   isOpen,
   onClose,
   orderDetails,
   onProceedToPayment,
 }) => {
+  const { theme } = book;
   const [formData, setFormData] = useState({
     customerName: orderDetails.customerName || '',
     phoneNumber: orderDetails.phoneNumber || '',
@@ -60,8 +64,19 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     notes: orderDetails.notes || '',
   });
 
+  const otherBook =
+    ORDERED_BOOKS.find((item) => item.id !== book.id) ||
+    BOOKS_CATALOG['cancer-kash-se-aas-ka-safar'];
+
+  const [includeCombo, setIncludeCombo] = useState(Boolean(orderDetails.isCombo));
+  const [comboQty, setComboQty] = useState<number>(Math.max(1, orderDetails.comboQuantity || 1));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
+
+  const baseTotal = orderDetails.pricePerUnit * orderDetails.quantity + orderDetails.deliveryCharge;
+  const effectiveComboQty = includeCombo ? Math.max(1, comboQty) : 0;
+  const comboSubtotal = effectiveComboQty * otherBook.pricePerUnit;
+  const effectiveTotal = baseTotal + comboSubtotal;
 
   useEffect(() => {
     if (isOpen) {
@@ -76,6 +91,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         pincode: orderDetails.pincode || '',
         notes: orderDetails.notes || '',
       });
+      setIncludeCombo(Boolean(orderDetails.isCombo));
+      setComboQty(Math.max(1, orderDetails.comboQuantity || 1));
       setErrors({});
       setIsSaving(false);
     }
@@ -138,7 +155,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
     // Reuse active Order ID if customer returned to edit address; otherwise create a new unique FS-XXXX ID
     const orderId = orderDetails.orderId || generateUniqueOrderId();
-    const orderSummaryText = `Fin Sakhi x ${orderDetails.quantity} - ₹${orderDetails.total}`;
+    const orderSummaryText = includeCombo
+      ? `${book.googleSheetName} x ${orderDetails.quantity} + ${otherBook.googleSheetName} x ${effectiveComboQty} (Combo) - ₹${effectiveTotal}`
+      : `${book.googleSheetName} x ${orderDetails.quantity} - ₹${effectiveTotal}`;
 
     const formBody = new URLSearchParams();
     formBody.append(GOOGLE_FORM_FIELDS.orderId, orderId);
@@ -174,6 +193,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     onProceedToPayment({
       ...orderDetails,
       orderId,
+      bookId: book.id,
+      bookTitle: book.title,
+      isCombo: includeCombo,
+      comboBookId: includeCombo ? otherBook.id : undefined,
+      comboBookTitle: includeCombo ? otherBook.title : undefined,
+      comboPrice: includeCombo ? otherBook.pricePerUnit : undefined,
+      comboQuantity: includeCombo ? effectiveComboQty : undefined,
+      total: effectiveTotal,
       customerName: cleanName,
       phoneNumber: cleanPhone,
       email: cleanEmail,
@@ -188,19 +215,22 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-rose-100 overflow-hidden my-6">
+      <div className={`relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border ${theme.cardBorder} overflow-hidden my-6`}>
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-rose-900 via-rose-800 to-rose-900 text-white p-5 flex items-start justify-between">
+        <div className={`${theme.modalHeader} p-5 flex items-start justify-between`}>
           <div>
-            <div className="flex items-center gap-1.5 text-xs text-rose-200 uppercase font-semibold">
+            <div className={`flex items-center gap-1.5 text-xs ${theme.modalHeaderSub} uppercase font-semibold`}>
               <MapPin className="w-3.5 h-3.5" />
               <span>Step 1 of 3: Shipping Address</span>
             </div>
             <h3 className="text-lg sm:text-xl font-bold mt-1 font-devanagari">
               डिलीवरी का पता दर्ज करें
             </h3>
-            <p className="text-xs text-rose-200 mt-0.5 tabular-nums">
-              Fin सखी · {orderDetails.quantity} प्रति · कुल: ₹{orderDetails.total}
+            <p className={`text-xs ${theme.modalHeaderSub} mt-0.5 tabular-nums`}>
+              {includeCombo
+                ? `${book.title} × ${orderDetails.quantity} + ${otherBook.title} × ${effectiveComboQty} (Combo)`
+                : `${book.title} · ${orderDetails.quantity} प्रति`}{' '}
+              · कुल: ₹{effectiveTotal}
               {orderDetails.orderId ? ` · Order ${orderDetails.orderId}` : ''}
             </p>
           </div>
@@ -215,7 +245,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </button>
         </div>
 
-        <CheckoutStepIndicator currentStep={1} />
+        <CheckoutStepIndicator currentStep={1} theme={theme} />
 
         {/* Address Form */}
         <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
@@ -416,13 +446,107 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             )}
           </div>
 
+          {/* Optional Buy Both Books (Combo) Toggle + Compact Second-Book Stepper */}
+          <div
+            className={`p-3.5 rounded-xl border transition-colors ${
+              includeCombo
+                ? `${theme.drawerActiveCard} shadow-2xs`
+                : 'border-slate-200 bg-slate-50/70 hover:bg-slate-50'
+            }`}
+          >
+            <label
+              htmlFor="combo-books-checkbox"
+              className="flex items-start gap-3 cursor-pointer select-none"
+            >
+              <input
+                id="combo-books-checkbox"
+                type="checkbox"
+                checked={includeCombo}
+                onChange={(e) => {
+                  const nextChecked = e.target.checked;
+                  setIncludeCombo(nextChecked);
+                  if (!nextChecked) {
+                    setComboQty(1);
+                  }
+                }}
+                disabled={isSaving}
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-rose-700 focus:ring-rose-500 shrink-0 cursor-pointer"
+              />
+              <img
+                src={otherBook.coverImage}
+                alt={otherBook.title}
+                referrerPolicy="no-referrer"
+                className="w-10 h-14 rounded object-cover border border-slate-200 shrink-0"
+              />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-900">
+                    Buy Both Books (Combo)
+                  </span>
+                  <span className={`font-mono font-bold text-xs tabular-nums ${theme.priceAccentText}`}>
+                    +₹{otherBook.pricePerUnit} each
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 font-devanagari mt-0.5 leading-snug">
+                  साथ में &ldquo;{otherBook.title}&rdquo; जोड़ें — एक ही UPI भुगतान और ₹40 डिलीवरी में दोनों पुस्तकें प्राप्त करें।
+                </p>
+              </div>
+            </label>
+
+            {includeCombo && (
+              <div
+                className={`mt-3 pt-2.5 border-t ${theme.dividerBorder} flex items-center justify-between gap-2`}
+              >
+                <div className="min-w-0">
+                  <span className="block text-[11px] font-semibold text-slate-800 truncate font-devanagari">
+                    {otherBook.title} की संख्या
+                  </span>
+                  <span className="block text-[11px] font-mono tabular-nums text-slate-500">
+                    ₹{otherBook.pricePerUnit} × {effectiveComboQty} = ₹{comboSubtotal}
+                  </span>
+                </div>
+
+                <div
+                  className={`flex items-center gap-1 bg-white rounded-lg border ${theme.stepperRing} p-0.5 shadow-2xs shrink-0`}
+                >
+                  <button
+                    type="button"
+                    disabled={isSaving || comboQty <= 1}
+                    onClick={() => setComboQty((prev) => Math.max(1, prev - 1))}
+                    aria-label={`Decrease ${otherBook.title} quantity`}
+                    className={`w-7 h-7 rounded-md flex items-center justify-center text-slate-700 ${theme.stepperHover} disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors`}
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+
+                  <span
+                    aria-live="polite"
+                    className="w-7 text-center font-bold text-xs text-slate-900 font-mono tabular-nums"
+                  >
+                    {comboQty}
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={() => setComboQty((prev) => prev + 1)}
+                    aria-label={`Increase ${otherBook.title} quantity`}
+                    className={`w-7 h-7 rounded-md flex items-center justify-center text-slate-700 ${theme.stepperHover} disabled:opacity-40 cursor-pointer transition-colors`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Delivery Note */}
-          <div className="bg-rose-50/60 p-3 rounded-xl border border-rose-100 flex items-center justify-between text-xs text-rose-900">
+          <div className={`${theme.softSurface} p-3 rounded-xl border ${theme.softSurfaceBorder} flex items-center justify-between text-xs text-slate-900`}>
             <div className="flex items-center gap-2">
-              <Truck className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>भारत भर में स्पीड पोस्ट / कूरियर द्वारा सुरक्षित डिलीवरी (₹40)</span>
+              <Truck className={`w-4 h-4 ${theme.kickerIcon} shrink-0`} />
+              <span>भारत भर में स्पीड पोस्ट / कूरियर द्वारा सुरक्षित डिलीवरी (₹{orderDetails.deliveryCharge})</span>
             </div>
-            <span className="font-bold font-mono tabular-nums">₹{orderDetails.total}</span>
+            <span className="font-bold font-mono tabular-nums">₹{effectiveTotal}</span>
           </div>
 
           {/* Submit CTA */}
@@ -430,7 +554,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             <button
               type="submit"
               disabled={isSaving}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-rose-700 hover:bg-rose-800 active:bg-rose-900 disabled:bg-rose-400 text-white font-semibold rounded-xl shadow-md transition-all cursor-pointer disabled:cursor-wait text-sm sm:text-base group"
+              className={`w-full flex items-center justify-center gap-2 py-3 px-4 disabled:opacity-60 font-semibold rounded-xl shadow-md transition-all cursor-pointer disabled:cursor-wait text-sm sm:text-base group ${theme.primaryBtn}`}
             >
               {isSaving ? (
                 <>
@@ -439,7 +563,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </>
               ) : (
                 <>
-                  <span>भुगतान करें (Proceed to Payment · ₹{orderDetails.total})</span>
+                  <span>भुगतान करें (Proceed to Payment · ₹{effectiveTotal})</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                 </>
               )}

@@ -1,91 +1,130 @@
 import React from 'react';
-import { ShoppingBag, Phone, MessageCircle, Share2 } from 'lucide-react';
+import { ShoppingBag, Phone, MessageCircle, Share2, Menu } from 'lucide-react';
+import { BookConfig } from '../data/books';
+import { OFFICIAL_GPAY_PHONE } from '../types';
 
 interface HeaderProps {
+  book: BookConfig;
   onOrderClick: () => void;
   onContactClick: () => void;
-  onTermsClick: () => void;
   onOrderHistoryClick: () => void;
   onShareClick: () => void;
+  onOpenMenu: () => void;
   orderTotal: number;
   ordersCount: number;
 }
 
 export const Header: React.FC<HeaderProps> = ({
+  book,
   onOrderClick,
   onContactClick,
-  onTermsClick,
   onOrderHistoryClick,
   onShareClick,
+  onOpenMenu,
   orderTotal,
   ordersCount,
 }) => {
+  const { theme } = book;
+  const whatsappUrl = `https://wa.me/91${OFFICIAL_GPAY_PHONE}?text=${encodeURIComponent(
+    book.whatsappInquiryMessage
+  )}`;
+
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-rose-100 shadow-xs">
+    <header className={`sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b ${theme.headerBorder} shadow-xs transition-colors duration-200`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-8 h-16">
+        <div className="flex items-center justify-between gap-4 sm:gap-8 h-16">
           {/* Zone 1: Brand Wordmark */}
           <a
-            href="#"
-            className="flex items-center gap-2 whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity"
-            aria-label="Fin सखी - वित्तीय साक्षरता से सशक्त नारी"
+            href={`?book=${book.slug}`}
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 hover:opacity-90 transition-opacity min-w-0"
+            aria-label={`${book.title} - ${book.subtitle}`}
           >
-            <img
-              src="/assets/aistudio/InShot_20261116_235545513_ccfc5b67.jpg"
-              alt="Fin सखी"
-              className="h-9 sm:h-11 w-auto object-contain"
-            />
-            <span className="hidden sm:inline-block text-xs font-normal text-rose-700/70 ml-1 border-l border-rose-200 pl-2">
-              वित्तीय साक्षरता से सशक्त नारी
-            </span>
+            {book.headerLogoImage ? (
+              <>
+                <img
+                  src={book.headerLogoImage}
+                  alt={book.title}
+                  className="h-9 sm:h-11 w-auto object-contain"
+                />
+                <span
+                  className={`hidden sm:inline-block text-xs font-normal ${theme.headerSubtitleText} ml-1 border-l ${theme.headerSubtitleBorder} pl-2`}
+                >
+                  {book.subtitle}
+                </span>
+              </>
+            ) : (
+              <>
+                <img
+                  src={book.coverImage}
+                  alt={book.title}
+                  className="h-10 w-7 rounded object-cover border border-teal-200 shadow-2xs shrink-0"
+                />
+                <div className="min-w-0">
+                  <span className="block text-sm sm:text-base font-extrabold text-teal-950 font-devanagari truncate max-w-[165px] sm:max-w-none">
+                    {book.title}
+                  </span>
+                  <span className="hidden sm:block text-[11px] font-medium text-pink-700 truncate">
+                    {book.subtitle} · प्रतिमा
+                  </span>
+                </div>
+              </>
+            )}
           </a>
 
           {/* Zone 2: Single-line Navigation Links */}
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-700">
             <a
               href="#book-preview"
-              className="hover:text-rose-700 transition-colors whitespace-nowrap shrink-0"
+              className={`${theme.navHoverText} transition-colors whitespace-nowrap shrink-0`}
             >
               पुस्तक दर्शन (Preview)
             </a>
             <a
               href="#about-author"
-              className="hover:text-rose-700 transition-colors whitespace-nowrap shrink-0"
+              className={`${theme.navHoverText} transition-colors whitespace-nowrap shrink-0`}
             >
               लेखिका परिचय (Author)
             </a>
             <button
+              type="button"
               onClick={onOrderHistoryClick}
-              className="hover:text-rose-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
+              className={`${theme.navHoverText} transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5`}
             >
               <span>ऑर्डर इतिहास (History)</span>
               {ordersCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold flex items-center justify-center">
+                <span
+                  className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${theme.countBadge}`}
+                >
                   {ordersCount}
                 </span>
               )}
             </button>
             <button
+              type="button"
               onClick={onContactClick}
-              className="hover:text-rose-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className={`${theme.navHoverText} transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
             >
               संपर्क (Contact Us)
             </button>
           </nav>
 
-          {/* Zone 3: 1 Primary CTA Button */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* Zone 3: Actions + Right-Side Hamburger Menu */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <a
-              href="tel:+917020378984"
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              href={`tel:+91${OFFICIAL_GPAY_PHONE}`}
+              className={`hidden xl:flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${theme.softBtn}`}
               title="Call seller"
             >
-              <Phone className="w-3.5 h-3.5 text-rose-600" />
-              <span>+91 7020378984</span>
+              <Phone className={`w-3.5 h-3.5 ${theme.kickerIcon}`} />
+              <span>+91 {OFFICIAL_GPAY_PHONE}</span>
             </a>
 
             <a
-              href="https://wa.me/917020378984?text=Namaste!%20I%20want%20to%20order%20the%20book%20'Fin%20%E0%A4%B8%E0%A4%96%E0%A5%80'%20by%20author%20pratima%20k.%20Please%20guide%20me."
+              href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
@@ -96,20 +135,33 @@ export const Header: React.FC<HeaderProps> = ({
             </a>
 
             <button
+              type="button"
               onClick={onShareClick}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${theme.softBtn}`}
               title="Share book with friends or family"
             >
-              <Share2 className="w-3.5 h-3.5 text-rose-600" />
-              <span className="hidden sm:inline">Share</span>
+              <Share2 className={`w-3.5 h-3.5 ${theme.kickerIcon}`} />
+              <span>Share</span>
             </button>
 
             <button
+              type="button"
               onClick={onOrderClick}
-              className="flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-rose-700 hover:bg-rose-800 active:bg-rose-900 shadow-sm rounded-lg transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold shadow-sm rounded-lg transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${theme.primaryBtn}`}
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>Order Now · ₹{orderTotal}</span>
+              <span className="tabular-nums">Order Now · ₹{orderTotal}</span>
+            </button>
+
+            {/* Right-Side Hamburger Menu Button */}
+            <button
+              type="button"
+              onClick={onOpenMenu}
+              aria-label="Open books and navigation menu"
+              title="Menu & Books"
+              className={`p-2 rounded-lg transition-colors cursor-pointer shrink-0 ${theme.softBtn}`}
+            >
+              <Menu className="w-5 h-5" />
             </button>
           </div>
         </div>

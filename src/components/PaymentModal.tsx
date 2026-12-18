@@ -21,6 +21,7 @@ import {
   OFFICIAL_BANK_NAME,
   generateUniqueOrderId,
 } from '../types';
+import { BookConfig } from '../data/books';
 import { DynamicQrCode } from './DynamicQrCode';
 import { CheckoutStepIndicator } from './CheckoutStepIndicator';
 
@@ -66,6 +67,7 @@ const loadStoredUsedUtrs = (): string[] => {
 };
 
 interface PaymentModalProps {
+  book: BookConfig;
   isOpen: boolean;
   onClose: () => void;
   onBackToAddress: () => void;
@@ -74,12 +76,14 @@ interface PaymentModalProps {
 }
 
 export const PaymentModal: React.FC<PaymentModalProps> = ({
+  book,
   isOpen,
   onClose,
   onBackToAddress,
   orderDetails,
   onOrderCompleted,
 }) => {
+  const { theme } = book;
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
   const [copiedAmount, setCopiedAmount] = useState(false);
@@ -143,16 +147,30 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const canSubmit = hasValidCustomerDetails && isUtrAcceptable && !hasSubmitted;
 
   const activeUtrForMessage = submittedUtr || (isValidUtr ? utr : '');
+  const isComboOrder = Boolean(
+    orderDetails.isCombo && orderDetails.comboBookTitle && orderDetails.comboPrice
+  );
+  const comboQty = isComboOrder ? Math.max(1, orderDetails.comboQuantity || 1) : 0;
+  const comboUnitPrice = orderDetails.comboPrice || 0;
+  const comboSubtotal = comboUnitPrice * comboQty;
+  const totalBooksCount = orderDetails.quantity + comboQty;
+  const displayBookTitle = isComboOrder
+    ? `${book.title} + ${orderDetails.comboBookTitle} (Combo)`
+    : book.title;
+  const primaryBookSubtotal = orderDetails.pricePerUnit * orderDetails.quantity;
 
-  // Pre-filled optional WhatsApp receipt message with Order ID, saved address, and optional UTR
-  const whatsappMessage = `*Order Receipt: Fin सखी (वित्तीय साक्षरता से सशक्त नारी)*
+  // Pre-filled optional WhatsApp receipt message with Order ID, book title, saved address, and optional UTR
+  const whatsappMessage = `*Order Receipt: ${displayBookTitle}*
 ------------------------------------
 *Order & Payment Summary:*
 - Order ID: ${activeOrderId}
-- Quantity: ${orderDetails.quantity} copy (प्रतियां)
-- Book Amount: ₹${orderDetails.pricePerUnit * orderDetails.quantity}
+${
+  isComboOrder
+    ? `- Book 1: ${book.title} × ${orderDetails.quantity} (₹${primaryBookSubtotal})\n- Book 2 (Combo): ${orderDetails.comboBookTitle} × ${comboQty} (₹${comboSubtotal})`
+    : `- Book: ${book.title}\n- Quantity: ${orderDetails.quantity} copy (प्रतियां)\n- Book Amount: ₹${primaryBookSubtotal}`
+}
 - Delivery Charges: ₹${orderDetails.deliveryCharge}
-- Total Paid: ₹${orderDetails.total}
+- Total Payable: ₹${orderDetails.total}
 - UPI Payment To: ${upiId} (${payeeName})
 ${activeUtrForMessage ? `- 12-Digit UPI UTR Ref: ${activeUtrForMessage}\n` : ''}
 *Saved Delivery Address:*
@@ -161,7 +179,7 @@ ${activeUtrForMessage ? `- 12-Digit UPI UTR Ref: ${activeUtrForMessage}\n` : ''}
 ${orderDetails.email ? `- Email: ${orderDetails.email.trim()}\n` : ''}- Address: ${cleanAddressLine}
 ${cleanLandmark ? `- Landmark: ${cleanLandmark}\n` : ''}- City: ${cleanCity}, ${cleanState} - PIN: ${orderDetails.pincode.trim()}
 ${orderDetails.notes ? `- Delivery Note: ${orderDetails.notes.trim()}\n` : ''}
-Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.total} for Order ${activeOrderId}${activeUtrForMessage ? ` (UTR: ${activeUtrForMessage})` : ''}. Please verify and dispatch my book. Thank you!`;
+Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.total} for Order ${activeOrderId} (${displayBookTitle}${activeUtrForMessage ? `, UTR: ${activeUtrForMessage}` : ''}). Please verify and dispatch my order. Thank you!`;
 
   const whatsappUrl = `https://wa.me/91${gpayPhone}?text=${encodeURIComponent(whatsappMessage)}`;
 
@@ -199,6 +217,13 @@ Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.tota
 
     const newOrder: SavedOrder = {
       orderId: activeOrderId,
+      bookId: book.id,
+      bookTitle: displayBookTitle,
+      isCombo: isComboOrder || undefined,
+      comboBookId: isComboOrder ? orderDetails.comboBookId : undefined,
+      comboBookTitle: isComboOrder ? orderDetails.comboBookTitle : undefined,
+      comboPrice: isComboOrder ? comboUnitPrice : undefined,
+      comboQuantity: isComboOrder ? comboQty : undefined,
       timestamp: new Date().toLocaleDateString('en-IN', {
         day: 'numeric',
         month: 'short',
@@ -297,9 +322,9 @@ Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.tota
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-rose-100 overflow-hidden my-6">
+      <div className={`relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border ${theme.cardBorder} overflow-hidden my-6`}>
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-rose-900 via-rose-800 to-rose-900 text-white p-5 flex items-start justify-between">
+        <div className={`${theme.modalHeader} p-5 flex items-start justify-between`}>
           <div className="flex items-center gap-3">
             {!paymentDone && (
               <button
@@ -312,7 +337,7 @@ Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.tota
               </button>
             )}
             <div>
-              <div className="text-xs text-rose-200 uppercase font-semibold">
+              <div className={`text-xs ${theme.modalHeaderSub} uppercase font-semibold`}>
                 {paymentDone ? 'Step 3 of 3: Order Confirmation' : 'Step 2 of 3: Payment Settlement'}
               </div>
               <h3 className="text-lg sm:text-xl font-bold font-devanagari">
@@ -332,6 +357,7 @@ Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.tota
 
         <CheckoutStepIndicator
           currentStep={paymentDone ? 3 : 2}
+          theme={theme}
           onStepClick={
             !paymentDone
               ? (step) => {
@@ -358,20 +384,20 @@ Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.tota
             </div>
 
             {/* Order ID & Payment Summary Card */}
-            <div className="bg-rose-50/70 p-4 rounded-xl border border-rose-200/80 space-y-3 text-xs sm:text-sm">
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-rose-200/70">
+            <div className={`${theme.softSurface} p-4 rounded-xl border ${theme.cardBorderStrong} space-y-3 text-xs sm:text-sm`}>
+              <div className={`flex items-center justify-between gap-2 pb-2.5 border-b ${theme.dividerBorder}`}>
                 <div>
                   <span className="text-[11px] font-medium text-slate-500 block">
                     Order ID (ऑर्डर आईडी)
                   </span>
-                  <span className="font-mono font-extrabold text-base sm:text-lg text-rose-900 tabular-nums">
+                  <span className={`font-mono font-extrabold text-base sm:text-lg ${theme.priceAccentText} tabular-nums`}>
                     {activeOrderId}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleCopyOrderId}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg text-xs font-semibold text-rose-800 cursor-pointer transition-colors"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${theme.softBtn}`}
                 >
                   {copiedOrderId ? (
                     <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -383,13 +409,21 @@ Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.tota
               </div>
 
               <div className="space-y-1.5 text-xs">
-                <div className="flex justify-between text-slate-700">
+                <div className="flex justify-between text-slate-700 gap-2">
                   <span>पुस्तक एवं मात्रा (Book & Qty):</span>
-                  <span className="font-semibold text-slate-900 tabular-nums">
-                    Fin सखी × {orderDetails.quantity}
+                  <span className="font-semibold text-slate-900 tabular-nums text-right">
+                    {book.title} × {orderDetails.quantity}
                   </span>
                 </div>
-                <div className="flex justify-between font-bold text-rose-900 text-sm">
+                {isComboOrder && (
+                  <div className="flex justify-between text-slate-700 gap-2">
+                    <span>कॉम्बो पुस्तक (Combo Book):</span>
+                    <span className="font-semibold text-slate-900 tabular-nums text-right">
+                      {orderDetails.comboBookTitle} × {comboQty} (₹{comboSubtotal})
+                    </span>
+                  </div>
+                )}
+                <div className={`flex justify-between font-bold ${theme.priceAccentText} text-sm`}>
                   <span>कुल राशि (Total Payable):</span>
                   <span className="font-mono tabular-nums">₹{orderDetails.total}</span>
                 </div>
@@ -476,23 +510,25 @@ Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.tota
             </div>
 
             {/* Amount Callout */}
-            <div className="bg-rose-50/70 rounded-xl p-4 border border-rose-200/60 flex items-center justify-between gap-3">
+            <div className={`${theme.softSurface} rounded-xl p-4 border ${theme.cardBorderStrong} flex items-center justify-between gap-3`}>
               <div>
-                <span className="text-xs font-semibold text-rose-900/80 block">
+                <span className={`text-xs font-semibold ${theme.subtitleText} block`}>
                   कुल देय राशि (Total Payable)
                 </span>
                 <span className="text-2xl font-extrabold text-slate-900 font-mono tabular-nums">
                   ₹{orderDetails.total}
                 </span>
                 <span className="block text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                  Fin सखी ({orderDetails.quantity} प्रति · ₹{orderDetails.pricePerUnit * orderDetails.quantity}) + ₹{orderDetails.deliveryCharge} डिलीवरी
+                  {isComboOrder
+                    ? `${book.title} (${orderDetails.quantity} × ₹${orderDetails.pricePerUnit}) + ${orderDetails.comboBookTitle} (${comboQty} × ₹${comboUnitPrice}) + ₹${orderDetails.deliveryCharge} डिलीवरी`
+                    : `${book.title} (${orderDetails.quantity} प्रति · ₹${primaryBookSubtotal}) + ₹${orderDetails.deliveryCharge} डिलीवरी`}
                 </span>
               </div>
 
               <button
                 type="button"
                 onClick={handleCopyAmount}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg text-xs font-semibold text-rose-800 cursor-pointer transition-colors shrink-0"
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors shrink-0 ${theme.softBtn}`}
               >
                 {copiedAmount ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedAmount ? 'Copied' : `Copy ₹${orderDetails.total}`}</span>
@@ -550,21 +586,23 @@ Namaste Pratima K / Vedant K, I have completed payment of ₹${orderDetails.tota
             </div>
 
             {/* Method 2: Dynamic Auto-Amount QR Code Only (No External UPI App Links) */}
-            <div className="border border-rose-200/80 rounded-2xl p-4 bg-gradient-to-b from-rose-50/40 via-white to-rose-50/40 text-center space-y-3">
+            <div className={`border ${theme.cardBorderStrong} rounded-2xl p-4 ${theme.softSurface} text-center space-y-3`}>
               <div className="flex items-center justify-between text-xs font-bold text-slate-800 uppercase tracking-wide px-1">
                 <div className="flex items-center gap-1.5">
-                  <QrCode className="w-4 h-4 text-rose-600" />
+                  <QrCode className={`w-4 h-4 ${theme.kickerIcon}`} />
                   <span>Scan to Pay · ₹{orderDetails.total}</span>
                 </div>
-                <span className="text-[11px] font-mono text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 tabular-nums">
-                  {orderDetails.quantity} {orderDetails.quantity === 1 ? 'Copy' : 'Copies'}
+                <span className={`text-[11px] font-mono px-2 py-0.5 rounded tabular-nums ${theme.softBtn}`}>
+                  {isComboOrder
+                    ? `${totalBooksCount} Books (Combo)`
+                    : `${orderDetails.quantity} ${orderDetails.quantity === 1 ? 'Copy' : 'Copies'}`}
                 </span>
               </div>
 
               {/* Dynamic Auto-Amount QR with tn=ORDER_ID */}
               <DynamicQrCode
                 amount={orderDetails.total}
-                quantity={orderDetails.quantity}
+                quantity={totalBooksCount}
                 upiId={upiId}
                 payeeName={payeeName}
                 note={activeOrderId}
