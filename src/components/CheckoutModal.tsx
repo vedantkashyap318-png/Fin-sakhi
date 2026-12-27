@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, MapPin, User, Phone, Mail, ArrowRight, Truck, Loader2, Plus, Minus } from 'lucide-react';
+import { X, User, Phone, Mail, ArrowLeft, ArrowRight, Truck, Loader2, Plus, Minus } from 'lucide-react';
 import {
   OrderDetails,
   GOOGLE_FORM_ACTION_URL,
@@ -97,6 +97,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setIsSaving(false);
     }
   }, [isOpen, orderDetails]);
+
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -214,24 +223,48 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className={`relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border ${theme.cardBorder} overflow-hidden my-6`}>
-        {/* Modal Header */}
-        <div className={`${theme.modalHeader} p-5 flex items-start justify-between`}>
-          <div>
-            <div className={`flex items-center gap-1.5 text-xs ${theme.modalHeaderSub} uppercase font-semibold`}>
-              <MapPin className="w-3.5 h-3.5" />
-              <span>Step 1 of 3: Shipping Address</span>
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-stretch sm:items-center justify-center p-0 sm:p-4 overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="checkout-modal-title"
+    >
+      <div
+        className={`relative w-full max-w-lg h-[100dvh] sm:h-auto sm:max-h-[90vh] bg-white rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border ${theme.cardBorder} overflow-hidden my-0 sm:my-6 flex flex-col`}
+      >
+        {/* Pinned Compact Modal Header */}
+        <div
+          className={`${theme.modalHeader} shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3`}
+        >
+          <div className="min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSaving}
+              className="inline-flex items-center gap-1 text-xs font-medium text-white/90 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 py-0.5 px-1.5 -ml-1.5 rounded-md hover:bg-white/10"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Back to Store</span>
+            </button>
+
+            <div className="flex items-baseline gap-2 mt-0.5">
+              <h3
+                id="checkout-modal-title"
+                className="text-base sm:text-lg font-bold leading-tight whitespace-nowrap"
+              >
+                Checkout
+              </h3>
+              <span className={`text-xs ${theme.modalHeaderSub} font-devanagari truncate`}>
+                डिलीवरी का पता दर्ज करें
+              </span>
             </div>
-            <h3 className="text-lg sm:text-xl font-bold mt-1 font-devanagari">
-              डिलीवरी का पता दर्ज करें
-            </h3>
-            <p className={`text-xs ${theme.modalHeaderSub} mt-0.5 tabular-nums`}>
+
+            <p className={`text-[11px] ${theme.modalHeaderSub} mt-0.5 tabular-nums truncate`}>
               {includeCombo
-                ? `${book.title} × ${orderDetails.quantity} + ${otherBook.title} × ${effectiveComboQty} (Combo)`
+                ? `${book.title} × ${orderDetails.quantity} + ${otherBook.title} × ${effectiveComboQty}`
                 : `${book.title} · ${orderDetails.quantity} प्रति`}{' '}
               · कुल: ₹{effectiveTotal}
-              {orderDetails.orderId ? ` · Order ${orderDetails.orderId}` : ''}
+              {orderDetails.orderId ? ` · ${orderDetails.orderId}` : ''}
             </p>
           </div>
 
@@ -239,16 +272,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer disabled:opacity-50"
+            aria-label="Close checkout"
+            title="Close checkout"
+            className="w-10 h-10 shrink-0 rounded-xl bg-white/20 hover:bg-white/30 active:bg-white/35 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        <CheckoutStepIndicator currentStep={1} theme={theme} />
+        {/* Pinned Step Progress Bar */}
+        <div className="shrink-0">
+          <CheckoutStepIndicator currentStep={1} theme={theme} />
+        </div>
 
-        {/* Address Form */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
+        {/* Independently Scrollable Address Form */}
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4"
+        >
           {/* Full Name */}
           <div>
             <label className="block text-xs font-semibold text-slate-800 mb-1">
